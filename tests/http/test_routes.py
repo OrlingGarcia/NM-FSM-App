@@ -40,3 +40,37 @@ def test_required_fields(client, missing):
     assert r.status_code == 200
     assert Students.query.count() == before
 
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_form_major_field(client, monkeypatch, flag):
+    monkeypatch.setenv("ENABLE_MAJOR_FIELD", flag)
+    r = client.get("/new")
+    shown = b'name="major"' in r.data
+    assert shown == (flag == "true")
+
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_list_major_column(client, monkeypatch, flag):
+    monkeypatch.setenv("ENABLE_MAJOR_FIELD", flag)
+    r = client.get("/")
+    shown = b'<th>Major</th>' in r.data
+    assert shown == (flag == "true")
+
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_post_major_persistence(client, monkeypatch, flag):
+    monkeypatch.setenv("ENABLE_MAJOR_FIELD", flag)
+    r = client.post("/new", data={
+        "name": f"Student-{flag}",
+        "city": "Miami",
+        "addr": "123 Main St",
+        "pin": "33101",
+        "phone": "305-555-1234",
+        "major": "Computer Science"
+    })
+    assert r.status_code == 302
+    student = Students.query.filter_by(name=f"Student-{flag}").first()
+    assert student is not None
+    if flag == "true":
+        assert student.major == "Computer Science"
+    else:
+        assert student.major is None
+
+
